@@ -170,16 +170,14 @@ def run_agent_loop(
             )
             break
         turn_num = run_state.turn_count + 1
+        with db_factory() as db:
+            snapshot = _snapshot_state(db, company_id)
         if run_state.turn_count == 0:
-            with db_factory() as db:
-                snapshot = _snapshot_state(db, company_id)
             user_input = build_initial_user_prompt(**snapshot, episode=episode)
         elif run_state.next_user_input is not None:
             user_input = run_state.next_user_input
             run_state.next_user_input = None
         else:
-            with db_factory() as db:
-                snapshot = _snapshot_state(db, company_id)
             user_input = build_turn_context(
                 turn_number=turn_num,
                 **snapshot,

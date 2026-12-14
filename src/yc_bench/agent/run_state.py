@@ -176,8 +176,10 @@ class RunState:
         rollout = self.full_rollout()
         rollout.pop("transcript", None)
         if "episodes" in rollout:
-            for ep in rollout["episodes"]:
-                ep.pop("transcript", None)
+            rollout["episodes"] = [
+                {k: v for k, v in ep.items() if k != "transcript"}
+                for ep in rollout["episodes"]
+            ]
         return rollout
 
 
