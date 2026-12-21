@@ -397,8 +397,18 @@ class LiteLLMRuntime(AgentRuntime):
 
                 tool_calls_made.append({"command": command, "result": tool_result_str})
 
-                # Extract resume payload when the agent advances simulation time
-                if command.startswith("yc-bench sim resume"):
+                # Extract resume payload when the agent advances simulation time.
+                # A failed resume (e.g. "No active tasks") did not advance time, and
+                # a terminal outcome (bankruptcy, horizon end) must not be replaced
+                # by a later resume in the same turn.
+                already_terminal = bool(
+                    resume_payload and resume_payload.get("terminal_reason")
+                )
+                if (
+                    command.startswith("yc-bench sim resume")
+                    and normalized.ok
+                    and not already_terminal
+                ):
                     try:
                         stdout = normalized.__dict__.get("stdout", "")
                         if isinstance(stdout, str) and stdout.strip():
