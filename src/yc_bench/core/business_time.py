@@ -103,7 +103,7 @@ def _business_interval_same_day(start, end, cal):
         return Decimal("0")
 
     day_start = _day_start(start, cal)
-    day_end = _day_end(end, cal)
+    day_end = _day_end(start, cal)
 
     lo = max(start, day_start)
     hi = min(end, day_end)
@@ -168,7 +168,7 @@ def iter_monthly_payroll_boundaries(start, end, cal=DEFAULT_CALENDAR):
     )
     out = []
 
-    while cursor < end:
+    while cursor <= end:
         boundary = first_business_of_month(cursor, cal)
         if start < boundary <= end:
             out.append(boundary)
