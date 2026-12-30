@@ -283,15 +283,23 @@ def _extract_client_trust(db, company_id: UUID) -> List[Dict[str, Any]]:
                 wc.trust_min, trust_levels[cid] - wc.trust_fail_penalty
             )
 
-        # Record state for the affected client
-        points.append(
-            {
-                "time": t.completed_at.isoformat(),
-                "client_name": client_names[cid],
-                "trust_level": round(trust_levels[cid], 4),
-                "loyalty": client_loyalty.get(cid, 0.0),
-            }
-        )
+        # Apply cross-client decay to every other client
+        for k in trust_levels:
+            if k != cid and trust_levels[k] > wc.trust_min:
+                trust_levels[k] = max(
+                    wc.trust_min, trust_levels[k] - wc.trust_cross_client_decay
+                )
+
+        # Record state for all clients
+        for k, name in client_names.items():
+            points.append(
+                {
+                    "time": t.completed_at.isoformat(),
+                    "client_name": name,
+                    "trust_level": round(trust_levels[k], 4),
+                    "loyalty": client_loyalty.get(k, 0.0),
+                }
+            )
         last_event_time = t.completed_at
 
     return points
