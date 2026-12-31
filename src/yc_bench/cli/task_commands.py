@@ -57,7 +57,7 @@ def task_accept(
         if sim_state is None:
             error_output("No simulation found. Run `yc-bench sim init` first.")
 
-        task = _resolve_task(db, task_id)
+        task = _resolve_task(db, task_id, preferred_statuses=(TaskStatus.MARKET,))
         if task is None:
             error_output(f"Task '{task_id}' not found.")
         tid = task.id
@@ -188,6 +188,7 @@ def task_accept(
             replaced_client_index=replaced_client_index,
             cfg=_get_world_cfg(),
             specialty_domains=replacement_spec_domains,
+            title=f"Task-R{slot}-{generation}",
         )
 
         # Look up the actual client for the replacement
@@ -259,26 +260,35 @@ def _resolve_employee(db, company_id, identifier: str):
     )
 
 
-def _resolve_task(db, identifier: str):
+def _resolve_task(
+    db,
+    identifier: str,
+    preferred_statuses: tuple[TaskStatus, ...] | None = None,
+):
     """Resolve task by UUID or title (e.g. 'Task-42').
 
-    If multiple tasks share the same title (original + replacement), prefer
-    the one that's actionable (market/planned/active) over completed ones.
+    If multiple tasks share the same title (for example in databases created
+    before replacement titles were namespaced), prioritize the caller's valid
+    statuses and otherwise prefer actionable tasks over completed ones.
     """
     try:
         tid = UUID(identifier)
         return db.query(Task).filter(Task.id == tid).one_or_none()
     except ValueError:
         pass
-    # Title lookup — prefer actionable tasks over completed ones
+    # Title lookup — prefer statuses valid for the command, then actionable ones
     matches = db.query(Task).filter(Task.title == identifier).all()
     if not matches:
         return None
     if len(matches) == 1:
         return matches[0]
-    # Prefer: market > planned > active > completed
-    priority = {TaskStatus.MARKET: 0, TaskStatus.PLANNED: 1, TaskStatus.ACTIVE: 2}
-    matches.sort(key=lambda t: priority.get(t.status, 9))
+    default_order = (TaskStatus.MARKET, TaskStatus.PLANNED, TaskStatus.ACTIVE)
+    order: list[TaskStatus] = list(preferred_statuses or ())
+    for status in default_order:
+        if status not in order:
+            order.append(status)
+    priority = {status: idx for idx, status in enumerate(order)}
+    matches.sort(key=lambda t: priority.get(t.status, len(order)))
     return matches[0]
 
 
@@ -300,7 +310,11 @@ def task_assign(
         if sim_state is None:
             error_output("No simulation found.")
 
-        task = _resolve_task(db, task_id)
+        task = _resolve_task(
+            db,
+            task_id,
+            preferred_statuses=(TaskStatus.PLANNED, TaskStatus.ACTIVE),
+        )
         if task is None:
             error_output(f"Task '{task_id}' not found.")
         tid = task.id
@@ -407,7 +421,11 @@ def task_dispatch(
         if sim_state is None:
             error_output("No simulation found.")
 
-        task = _resolve_task(db, task_id)
+        task = _resolve_task(
+            db,
+            task_id,
+            preferred_statuses=(TaskStatus.PLANNED,),
+        )
         if task is None:
             error_output(f"Task '{task_id}' not found.")
         tid = task.id
@@ -641,7 +659,11 @@ def task_cancel(
         if sim_state is None:
             error_output("No simulation found.")
 
-        task = _resolve_task(db, task_id)
+        task = _resolve_task(
+            db,
+            task_id,
+            preferred_statuses=(TaskStatus.PLANNED, TaskStatus.ACTIVE),
+        )
         if task is None:
             error_output(f"Task '{task_id}' not found.")
         tid = task.id
