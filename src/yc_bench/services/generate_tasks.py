@@ -258,6 +258,7 @@ def generate_replacement_task(
     replaced_client_index=0,
     cfg,
     specialty_domains=None,
+    title=None,
 ):
     """Generate a replacement task with the same prestige and client as the accepted task."""
     streams = RngStreams(run_seed)
@@ -265,7 +266,7 @@ def generate_replacement_task(
     requirements = _sample_requirements(
         rng, cfg, prestige=replaced_prestige, specialty_domains=specialty_domains
     )
-    return _make_task(
+    task = _make_task(
         rng,
         cfg,
         replaced_prestige,
@@ -273,6 +274,9 @@ def generate_replacement_task(
         requirements=requirements,
         client_index=replaced_client_index,
     )
+    if title is not None:
+        task = GeneratedTask(**{**task.__dict__, "title": title})
+    return task
 
 
 __all__ = [
